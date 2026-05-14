@@ -36,6 +36,7 @@ class App extends View
 		'click .menu .button': 'clickMenuButton'
 		'click .button-login': 'clickLogin'
 		'click .button-add-site': 'clickAddSite'
+		'click .button-add-document': 'clickAddDocument'
 		'submit .site-add-form': 'submitSite'
 		'click .site-add-form .button-cancel': 'submitSiteCancel'
 
@@ -307,6 +308,57 @@ class App extends View
 		@$el.find('.site-add.modal').hide()
 
 		# Chain
+		@
+
+	# Create a new document in the current collection
+	clickAddDocument: (e) =>
+		e.preventDefault()
+		e.stopPropagation()
+
+		unless @currentSite and @currentFileCollection
+			alert 'Open a site before creating a page.'
+			return @
+
+		title = window.prompt('Page title')
+		return @  unless title
+
+		defaultPath = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') or 'new-page'
+		relativePath = window.prompt('Page path', "#{defaultPath}.html.md")
+		return @  unless relativePath
+
+		layouts = @currentSite.getCollectionFiles('layouts')?.models or []
+		layoutNames = (layout.get('name') or layout.get('title') or layout.get('relativePath') for layout in layouts)
+		defaultLayout = layoutNames[0] or ''
+		layout = defaultLayout
+
+		if layoutNames.length > 1
+			layout = window.prompt("Layout (#{layoutNames.join(', ')})", defaultLayout) or defaultLayout
+
+		source = "---\n"
+		source += "title: \"#{title}\"\n"
+		source += "layout: \"#{layout}\"\n"  if layout
+		source += "---\n\n"
+		source += "# #{title}\n"
+
+		files = @currentFileCollection.get('files')
+		files.create {
+			site: @currentSite
+			relativePath
+			title
+			layout
+			source
+			contentType: 'text/x-markdown'
+		}, {sync: true}, (err, file) =>
+			if err
+				alert "Could not create page: #{err.message or err}"
+				return
+
+			@openApp({
+				site: @currentSite
+				fileCollection: @currentFileCollection
+				file
+			})
+
 		@
 
 	# Handle login button
